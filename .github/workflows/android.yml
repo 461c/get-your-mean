@@ -1,0 +1,56 @@
+name: 构建安卓应用
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle :app:assembleRelease
+      - name: 固定测试签名并发布 apk
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/461c/pro-promote/e02ba3384ce0ec6b721a31abe5fe8110ee060ff7/app/debug-stable.keystore -o "$RUNNER_TEMP/test.keystore"
+          test "$(git hash-object "$RUNNER_TEMP/test.keystore")" = 99a1a5bb4fc874054d879c5d353f2fd26592c44c
+          "$signer" sign --ks "$RUNNER_TEMP/test.keystore" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android --out "$RUNNER_TEMP/GetYourMean.apk" \
+            app/build/outputs/apk/release/app-release-unsigned.apk
+          "$signer" verify "$RUNNER_TEMP/GetYourMean.apk"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin apk >/dev/null; then
+            git fetch origin apk
+            git checkout -B apk FETCH_HEAD
+          else
+            git checkout --orphan apk
+            git rm -rf .
+            git clean -fd
+          fi
+          cp "$RUNNER_TEMP/GetYourMean.apk" GetYourMean.apk
+          git add GetYourMean.apk
+          if git diff --cached --quiet; then
+            echo "APK 没有变化"
+          else
+            git commit -m "更新 apk（源码提交 ${GITHUB_SHA:0:7}）"
+            git push origin HEAD:refs/heads/apk
+          fi
