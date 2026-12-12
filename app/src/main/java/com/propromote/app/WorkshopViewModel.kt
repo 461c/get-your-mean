@@ -163,7 +163,7 @@ internal class WorkshopViewModel(app: Application) : AndroidViewModel(app) {
         val d = draft.value
         if (d.parts.isEmpty()) {
             if (d.input.isBlank()) return
-            change(d.copy(parts = listOf(d.input)))
+            change(d.copy(parts = listOf(cleanMarkdownTables(d.input))))
             work()
             return
         }

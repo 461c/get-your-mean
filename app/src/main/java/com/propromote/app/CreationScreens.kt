@@ -36,7 +36,7 @@ internal fun InputScreen(vm: WorkshopViewModel,ui: Ui, keyboardVisible: Boolean)
     val d by vm.draft.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().padding(bottom = if (keyboardVisible) 0.dp else 84.dp)
         .padding(horizontal = 24.dp,vertical = 20.dp),horizontalAlignment = Alignment.CenterHorizontally) {
-        PageHeading("Get Your Mean")
+        PageHeading("拾句")
         Spacer(Modifier.height(20.dp))
         WritingCard("输入要整理的文字",Modifier.fillMaxWidth().weight(1f),d.input,
             { vm.change(d.copy(input = it)) },"写下或粘贴多段文字…",true,!ui.busy)
@@ -88,12 +88,11 @@ private fun tileRows(source: String, columns: Int): List<List<Tile>> {
 }
 
 @Composable
-private fun Passage(vm: WorkshopViewModel, d: Draft, enabled: Boolean, commit: (Set<Int>) -> Unit) {
+private fun Passage(tileWidth: androidx.compose.ui.unit.Dp, vm: WorkshopViewModel, d: Draft, enabled: Boolean, commit: (Set<Int>) -> Unit) {
     val source = remember(d.parts) { d.parts.fullText() }
     val colors = MaterialTheme.colorScheme
     val applySelection by rememberUpdatedState(commit)
-    val tileWidth = with(LocalDensity.current) { maxOf(26.dp, 20.sp.toDp() + 6.dp) }
-    val tileHeight = with(LocalDensity.current) { maxOf(36.dp, 26.sp.toDp() + 10.dp) }
+    val tileHeight = with(LocalDensity.current) { maxOf(32.dp, 24.sp.toDp() + 8.dp) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = with(LocalDensity.current) { maxWidth.roundToPx() / tileWidth.roundToPx() }.coerceAtLeast(1)
         val rows = remember(source, columns) { tileRows(source, columns) }
@@ -154,7 +153,7 @@ private fun Passage(vm: WorkshopViewModel, d: Draft, enabled: Boolean, commit: (
                 }) {
                     row.forEachIndexed { index, tile ->
                         val on = if (preview?.contains(index) == true) adding else tile.start in d.selected
-                        Box(Modifier.size(tileWidth, tileHeight).padding(horizontal = 1.dp, vertical = 2.dp)
+                        Box(Modifier.size(tileWidth, tileHeight).padding(horizontal = 0.5.dp, vertical = 1.dp)
                             .then(if (on) Modifier.background(colors.primary, RoundedCornerShape(4.dp)) else Modifier),
                             contentAlignment = Alignment.Center) {
                             Text(tile.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1,
@@ -179,11 +178,14 @@ internal fun EditScreen(vm: WorkshopViewModel, ui: Ui, keyboardVisible: Boolean)
         .padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         SectionCard("选择要整理的文字", Modifier.fillMaxWidth().weight(1f), expandBody = true) {
+            val fontSize = MaterialTheme.typography.bodyLarge.fontSize
+            val glyph = with(LocalDensity.current) { fontSize.toDp() }
+            val tileWidth = maxOf(22.dp, glyph + 6.dp)
             Text(if (d.selected.isEmpty()) "点选或横划，竖滑浏览。不选则整理全文" else "只整理高亮文字，点按或横划可取消",
-                Modifier.padding(start = 14.dp), style = MaterialTheme.typography.bodySmall,
+                Modifier.padding(start = (tileWidth - glyph) / 2f), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
-            Passage(vm, d, !ui.busy && ui.page == Screen.EDIT) { next ->
+            Passage(tileWidth, vm, d, !ui.busy && ui.page == Screen.EDIT) { next ->
                 val current = vm.draft.value
                 if (next != current.selected) {
                     if (undo.size >= 50) undo.removeAt(0)

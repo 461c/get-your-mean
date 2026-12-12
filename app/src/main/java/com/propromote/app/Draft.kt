@@ -48,3 +48,56 @@ internal fun Draft.excerpt(): String {
         }
     }.trim()
 }
+
+// Clean only the selection copy. Input and history retain the original Markdown.
+internal fun cleanMarkdownTables(input: String): String {
+    if ('|' !in input) return input
+    val lines = input.lines()
+    val output = mutableListOf<String>()
+    val divider = Regex(":?-+:?")
+    val pipe = Regex("""(?<!\\)\|""")
+    fun cells(line: String): List<String>? {
+        val text = line.trim()
+        if (!pipe.containsMatchIn(text)) return null
+        val fields = pipe.split(text).map { it.trim().replace("\\|", "|") }
+        return fields.drop(if (fields.first().isEmpty()) 1 else 0)
+            .dropLast(if (fields.last().isEmpty()) 1 else 0).ifEmpty { null }
+    }
+    fun List<String>.plain() = filter { it.isNotEmpty() }.joinToString(" ")
+    var fence: String? = null
+    var changed = false
+    var i = 0
+    while (i < lines.size) {
+        val line = lines[i]
+        val text = line.trim()
+        val marker = fence
+        if (marker != null || text.startsWith("~~~") || text.startsWith("```")) {
+            if (marker == null) fence = text.takeWhile { it == text.first() }
+            else if (text.startsWith(marker) && text.all { it == marker.first() }) fence = null
+            output.add(line)
+            i++
+            continue
+        }
+        val header = cells(line)
+        val rule = if (header == null) null else lines.getOrNull(i + 1)?.let { cells(it) }
+        val table = header != null && rule != null && header.size == rule.size &&
+            rule.all { divider.matches(it) }
+        if (header != null && (table || (text.startsWith('|') && text.endsWith('|') && header.size >= 2))) {
+            changed = true
+            if (!header.all { divider.matches(it) }) output.add(header.plain())
+            i += if (table) 2 else 1
+            if (table) {
+                while (i < lines.size && !lines[i].trimStart().startsWith("```") &&
+                    !lines[i].trimStart().startsWith("~~~")) {
+                    val row = cells(lines[i]) ?: break
+                    if (!row.all { divider.matches(it) }) output.add(row.plain())
+                    i++
+                }
+            }
+        } else {
+            output.add(line)
+            i++
+        }
+    }
+    return if (changed) output.joinToString("\n").ifBlank { input } else input
+}

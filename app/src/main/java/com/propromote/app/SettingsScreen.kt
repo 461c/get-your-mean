@@ -81,7 +81,7 @@ internal fun SettingsScreen(vm: WorkshopViewModel,ui: Ui,scroll: ScrollState,the
             }
         }
         TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/461c/pro-promote"))) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null); Spacer(Modifier.width(8.dp)); Text("项目仓库") }
-        Text("Get Your Mean · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("拾句 · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(90.dp))
     }
 }
@@ -265,7 +265,7 @@ internal fun BackupScreen(vm: WorkshopViewModel, ui: Ui) {
             SettingsHeading(Icons.Default.FileUpload, "导出历史", "保存全部历史、整理版本和收藏，不含密钥")
             Text("导出的 JSON 文件为明文，请妥善保管。", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FilledTonalButton(onClick = { export.launch("Get Your Mean-历史.json") },
+            FilledTonalButton(onClick = { export.launch("拾句-历史.json") },
                 enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) { Text("导出") }
         }
         SettingsBlock {
