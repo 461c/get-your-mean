@@ -190,13 +190,10 @@ internal class WorkshopViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun parts(id: String, n: Int): List<String> =
-        decode(if (n == 0) requireNotNull(history.dao.entry(id)).expanded else history.dao.version(id,n).parts)
-
     private fun previous(d: Draft): List<String> {
         val id = d.id ?: return emptyList()
         if (d.version == 0) return emptyList()
-        return parts(id,history.dao.version(id,d.version).parent)
+        return listOf(history.dao.version(id,d.version).instruction)
     }
 
     fun openDetail(id: String) = action(Task.SAVE) {

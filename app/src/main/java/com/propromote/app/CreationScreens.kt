@@ -2,7 +2,7 @@ package com.propromote.app
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -86,8 +86,6 @@ private fun Passage(vm: WorkshopViewModel, d: Draft, enabled: Boolean) {
             .padding(horizontal = 14.dp, vertical = 10.dp)
             .pointerInput(source, enabled) {
                 if (!enabled) return@pointerInput
-                var anchor = -1
-                var base = emptySet<Int>()
                 val breaks = android.icu.text.BreakIterator.getCharacterInstance()
                 breaks.setText(source)
                 fun boundary(offset: Int, up: Boolean): Int = when {
@@ -95,22 +93,33 @@ private fun Passage(vm: WorkshopViewModel, d: Draft, enabled: Boolean) {
                     up -> breaks.following(offset)
                     else -> breaks.preceding(offset)
                 }
-                detectHorizontalDragGestures(
-                    onDragStart = { anchor = -1; base = vm.draft.value.selected },
-                    onDragCancel = { if (anchor >= 0) vm.change(vm.draft.value.copy(selected = base)) },
-                    onHorizontalDrag = drag@{ change, _ ->
-                        val lines = layout ?: return@drag
-                        if (anchor < 0) anchor = lines.getOffsetForPosition(change.previousPosition)
-                        val end = lines.getOffsetForPosition(change.position)
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val lines = layout ?: return@awaitEachGesture
+                    val anchor = lines.getOffsetForPosition(down.position)
+                    val first = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                        change.consume()
+                    } ?: return@awaitEachGesture
+                    val base = vm.draft.value.selected
+                    var previous = anchor
+                    fun select(position: Offset) {
+                        val end = lines.getOffsetForPosition(position)
+                        if (end == previous) return
+                        previous = end
                         val lo = boundary(minOf(anchor,end), false)
                         val hi = boundary(maxOf(anchor,end), true)
-                        val range = lo until hi
                         val erase = (if (end < anchor) anchor - 1 else anchor) in base
                         val next = base.toMutableSet()
-                        for (i in range) if (erase) next.remove(i) else next.add(i)
+                        for (i in lo until hi) if (erase) next.remove(i) else next.add(i)
                         vm.change(vm.draft.value.copy(selected = next))
                     }
-                )
+                    select(first.position)
+                    val completed = drag(first.id) { change ->
+                        change.consume()
+                        select(change.position)
+                    }
+                    if (!completed) vm.change(vm.draft.value.copy(selected = base))
+                }
             })
 }
 
