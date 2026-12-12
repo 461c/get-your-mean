@@ -2,7 +2,7 @@ package com.propromote.app
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.abs
 import androidx.compose.foundation.layout.*
@@ -97,13 +97,14 @@ private fun Passage(tileWidth: androidx.compose.ui.unit.Dp, vm: WorkshopViewMode
         val columns = with(LocalDensity.current) { maxWidth.roundToPx() / tileWidth.roundToPx() }.coerceAtLeast(1)
         val rows = remember(source, columns) { tileRows(source, columns) }
         val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+        var preview by remember(rows, enabled) { mutableStateOf<IntRange?>(null) }
+        var adding by remember { mutableStateOf(true) }
         LazyColumn(Modifier.fillMaxSize(), state = scroll) {
-            items(rows) { row ->
-                var preview by remember(row, enabled) { mutableStateOf<IntRange?>(null) }
-                var adding by remember { mutableStateOf(true) }
-                Row(Modifier.fillMaxWidth().height(tileHeight).pointerInput(row, enabled, tileWidth) {
+            itemsIndexed(rows) { rowIndex, row ->
+                Row(Modifier.fillMaxWidth().height(tileHeight).pointerInput(rows, rowIndex, enabled, tileWidth, tileHeight) {
                     if (!enabled || row.isEmpty()) return@pointerInput
                     val cell = tileWidth.roundToPx()
+                    val heightPx = tileHeight.roundToPx()
                     val slop = viewConfiguration.touchSlop
                     val threshold = maxOf(2f * slop, 16.dp.toPx())
                     awaitEachGesture {
@@ -112,10 +113,10 @@ private fun Passage(tileWidth: androidx.compose.ui.unit.Dp, vm: WorkshopViewMode
                         val first = (down.position.x / cell).toInt()
                         if (first !in row.indices) return@awaitEachGesture
                         val base = vm.draft.value.selected
-                        adding = row[first].start !in base
+                        val anchor = row[first]
+                        adding = anchor.start !in base
                         var horizontal = false
                         var moved = false
-                        var peakX = 0f
                         try {
                             while (true) {
                                 val point = awaitPointerEvent().changes.singleOrNull() ?: break
@@ -123,22 +124,36 @@ private fun Passage(tileWidth: androidx.compose.ui.unit.Dp, vm: WorkshopViewMode
                                 val delta = point.position - down.position
                                 val x = abs(delta.x)
                                 val y = abs(delta.y)
-                                peakX = maxOf(peakX, x)
-                                if (delta.getDistance() >= slop) moved = true
-                                // Once scrolling is plausible, leave this entire gesture to the list.
-                                if (y >= slop && (!horizontal && x < threshold || y * 2.5f >= peakX)) break
-                                if (!horizontal && x >= threshold && x > 2.5f * y) horizontal = true
-                                val last = (point.position.x / cell).toInt().coerceIn(row.indices)
+                                if (!horizontal) {
+                                    if (delta.getDistance() >= slop) moved = true
+                                    val column = (point.position.x / cell).toInt().coerceIn(row.indices)
+                                    val atEdge = if (delta.x > 0) column == row.lastIndex else column == 0
+                                    if (x >= threshold && x > 2.5f * y && (column != first || atEdge)) {
+                                        horizontal = true
+                                    } else if (y >= slop) break
+                                }
                                 if (horizontal) {
+                                    // Lock the rest of this gesture to selection, including vertical motion.
                                     point.consume()
-                                    preview = minOf(first,last)..maxOf(first,last)
+                                    val visible = scroll.layoutInfo.visibleItemsInfo
+                                    val offset = kotlin.math.floor(point.position.y / heightPx).toInt()
+                                    val target = (rowIndex + offset).coerceIn(
+                                        visible.firstOrNull()?.index ?: rowIndex,
+                                        visible.lastOrNull()?.index ?: rowIndex)
+                                    val line = rows[target]
+                                    if (line.isNotEmpty()) {
+                                        val end = line[(point.position.x / cell).toInt().coerceIn(line.indices)]
+                                        preview = minOf(anchor.start, end.start) until maxOf(anchor.end, end.end)
+                                    }
                                 }
                                 if (!point.pressed) {
-                                    if (!horizontal && (moved || last != first ||
+                                    if (!horizontal && (moved || (point.position.x / cell).toInt() != first ||
                                             point.uptimeMillis - down.uptimeMillis > 350L)) break
-                                    val range = preview ?: (first..first)
+                                    val range = preview ?: (anchor.start until anchor.end)
                                     val next = base.toMutableSet()
-                                    for (i in row[range.first].start until row[range.last].end) {
+                                    for (i in range) {
+                                        // Draft.excerpt already separates non-adjacent spans.
+                                        if (source[i] == '\n' || source[i] == '\r') continue
                                         if (adding) next.add(i) else next.remove(i)
                                     }
                                     point.consume()
@@ -151,8 +166,8 @@ private fun Passage(tileWidth: androidx.compose.ui.unit.Dp, vm: WorkshopViewMode
                         }
                     }
                 }) {
-                    row.forEachIndexed { index, tile ->
-                        val on = if (preview?.contains(index) == true) adding else tile.start in d.selected
+                    row.forEach { tile ->
+                        val on = if (preview?.contains(tile.start) == true) adding else tile.start in d.selected
                         Box(Modifier.size(tileWidth, tileHeight).padding(horizontal = 0.5.dp, vertical = 1.dp)
                             .then(if (on) Modifier.background(colors.primary, RoundedCornerShape(4.dp)) else Modifier),
                             contentAlignment = Alignment.Center) {
@@ -181,7 +196,7 @@ internal fun EditScreen(vm: WorkshopViewModel, ui: Ui, keyboardVisible: Boolean)
             val fontSize = MaterialTheme.typography.bodyLarge.fontSize
             val glyph = with(LocalDensity.current) { fontSize.toDp() }
             val tileWidth = maxOf(22.dp, glyph + 6.dp)
-            Text(if (d.selected.isEmpty()) "点选或横划，竖滑浏览。不选则整理全文" else "只整理高亮文字，点按或横划可取消",
+            Text(if (d.selected.isEmpty()) "先横划再跨行，竖滑浏览。不选则整理全文" else "横划后可上下跨行，点按高亮字可取消",
                 Modifier.padding(start = (tileWidth - glyph) / 2f), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
