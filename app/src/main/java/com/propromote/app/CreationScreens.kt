@@ -92,18 +92,19 @@ private fun Passage(vm: WorkshopViewModel, d: Draft, enabled: Boolean, commit: (
     val source = remember(d.parts) { d.parts.fullText() }
     val colors = MaterialTheme.colorScheme
     val applySelection by rememberUpdatedState(commit)
-    val side = with(LocalDensity.current) { maxOf(32.dp, 24.sp.toDp() + 8.dp) }
+    val tileWidth = with(LocalDensity.current) { maxOf(26.dp, 20.sp.toDp() + 6.dp) }
+    val tileHeight = with(LocalDensity.current) { maxOf(36.dp, 26.sp.toDp() + 10.dp) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val columns = (maxWidth / side).toInt().coerceAtLeast(1)
+        val columns = with(LocalDensity.current) { maxWidth.roundToPx() / tileWidth.roundToPx() }.coerceAtLeast(1)
         val rows = remember(source, columns) { tileRows(source, columns) }
         val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(Modifier.fillMaxSize(), state = scroll) {
             items(rows) { row ->
                 var preview by remember(row, enabled) { mutableStateOf<IntRange?>(null) }
                 var adding by remember { mutableStateOf(true) }
-                Row(Modifier.fillMaxWidth().height(side).pointerInput(row, enabled, side) {
+                Row(Modifier.fillMaxWidth().height(tileHeight).pointerInput(row, enabled, tileWidth) {
                     if (!enabled || row.isEmpty()) return@pointerInput
-                    val cell = side.roundToPx()
+                    val cell = tileWidth.roundToPx()
                     val slop = viewConfiguration.touchSlop
                     val threshold = maxOf(2f * slop, 16.dp.toPx())
                     awaitEachGesture {
@@ -153,9 +154,9 @@ private fun Passage(vm: WorkshopViewModel, d: Draft, enabled: Boolean, commit: (
                 }) {
                     row.forEachIndexed { index, tile ->
                         val on = if (preview?.contains(index) == true) adding else tile.start in d.selected
-                        Box(Modifier.size(side).padding(2.dp).background(
-                            if (on) colors.primary else colors.surfaceContainerHighest,
-                            RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(tileWidth, tileHeight).padding(horizontal = 1.dp, vertical = 2.dp)
+                            .then(if (on) Modifier.background(colors.primary, RoundedCornerShape(4.dp)) else Modifier),
+                            contentAlignment = Alignment.Center) {
                             Text(tile.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1,
                                 color = if (on) colors.onPrimary else colors.onSurface)
                         }
