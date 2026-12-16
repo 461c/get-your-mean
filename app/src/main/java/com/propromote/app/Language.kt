@@ -6,7 +6,7 @@ internal val LocalLanguage = compositionLocalOf { UiLanguage.SIMPLIFIED }
 
 internal enum class UiLanguage(val tag: String, val label: String) {
     SIMPLIFIED("zh-Hans", "简体"),
-    TRADITIONAL("zh-Hant", "繁体"),
+    TRADITIONAL("zh-Hant", "繁體"),
     ENGLISH("en", "English");
 
     operator fun get(source: String): String {
