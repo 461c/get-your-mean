@@ -43,6 +43,10 @@ class MainActivity : ComponentActivity() {
 private fun Workshop(vm: WorkshopViewModel) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
+    var lang by remember {
+        val saved = prefs.getString("language", null)
+        mutableStateOf(UiLanguage.entries.firstOrNull { it.tag == saved } ?: UiLanguage.SIMPLIFIED)
+    }
     var themeColor by remember { mutableStateOf(prefs.getString("theme_color","系统") ?: "系统") }
     var themeMode by remember { mutableStateOf(prefs.getString("theme_mode","跟随系统") ?: "跟随系统") }
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -86,6 +90,7 @@ private fun Workshop(vm: WorkshopViewModel) {
     }
     MaterialTheme(colorScheme = colorScheme) {
         CompositionLocalProvider(
+            LocalLanguage provides lang,
             LocalCardHeaderColor provides if (dark) colorScheme.primaryContainer else lerp(colorScheme.primaryContainer, colorScheme.primary, .08f)
         ) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -134,11 +139,12 @@ private fun Workshop(vm: WorkshopViewModel) {
                         Screen.INPUT -> InputScreen(vm,ui,keyboardVisible)
                         Screen.EDIT -> EditScreen(vm,ui,keyboardVisible)
                         Screen.RESULT -> ResultScreen(vm,ui,keyboardVisible,remember { vm.draft.value }) {
-                            scope.launch { snackbar.showSnackbar("已复制") }
+                            scope.launch { snackbar.showSnackbar(lang["已复制"]) }
                         }
                         Screen.SETTINGS -> SettingsScreen(vm,ui,settingsScroll,themeColor,themeMode,
                             { themeColor = it; prefs.edit().putString("theme_color",it).apply() },
-                            { themeMode = it; prefs.edit().putString("theme_mode",it).apply() })
+                            { themeMode = it; prefs.edit().putString("theme_mode",it).apply() },
+                            { lang = it; prefs.edit().putString("language", it.tag).apply() })
                         Screen.BACKUP -> BackupScreen(vm,ui)
                         Screen.CONNECTION -> ConnectionScreen(vm,ui,keyboardVisible)
                         Screen.HISTORY -> HistoryScreen(vm,ui,historyState,false)
@@ -148,7 +154,7 @@ private fun Workshop(vm: WorkshopViewModel) {
                             (ui.detail ?: initial)?.let { record ->
                                 detailScroll.SaveableStateProvider(record.entry.id) {
                                     DetailScreen(vm,ui,record,rememberLazyListState()) {
-                                        scope.launch { snackbar.showSnackbar("已复制") }
+                                        scope.launch { snackbar.showSnackbar(lang["已复制"]) }
                                     }
                                 }
                             }
@@ -158,9 +164,9 @@ private fun Workshop(vm: WorkshopViewModel) {
                 }
                 if (!keyboardVisible) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).shadow(30.dp, CircleShape, ambientColor = Color.Black.copy(alpha = if (dark) .48f else .22f), spotColor = Color.Black.copy(alpha = if (dark) .48f else .22f))) {
                     Row(Modifier.padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        FloatingNavItem("整理", Icons.Default.Edit, screen == Screen.INPUT || screen == Screen.EDIT || screen == Screen.RESULT, !ui.busy && ui.ready) { vm.tab(Screen.INPUT) }
-                        FloatingNavItem("历史", Icons.Default.History, (screen == Screen.HISTORY || screen == Screen.FAVORITES || screen == Screen.HISTORY_DETAIL), !ui.busy && ui.ready) { vm.tab(Screen.HISTORY) }
-                        FloatingNavItem("设置", Icons.Default.Settings, screen == Screen.SETTINGS || screen == Screen.CONNECTION || screen == Screen.BACKUP, !ui.busy && ui.ready) { vm.tab(Screen.SETTINGS) }
+                        FloatingNavItem(lang["整理"], Icons.Default.Edit, screen == Screen.INPUT || screen == Screen.EDIT || screen == Screen.RESULT, !ui.busy && ui.ready) { vm.tab(Screen.INPUT) }
+                        FloatingNavItem(lang["历史"], Icons.Default.History, (screen == Screen.HISTORY || screen == Screen.FAVORITES || screen == Screen.HISTORY_DETAIL), !ui.busy && ui.ready) { vm.tab(Screen.HISTORY) }
+                        FloatingNavItem(lang["设置"], Icons.Default.Settings, screen == Screen.SETTINGS || screen == Screen.CONNECTION || screen == Screen.BACKUP, !ui.busy && ui.ready) { vm.tab(Screen.SETTINGS) }
                     }
                 }
             }

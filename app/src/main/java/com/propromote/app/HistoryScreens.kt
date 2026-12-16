@@ -22,10 +22,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val englishDateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ENGLISH)
 private val dateFormatter = DateTimeFormatter.ofPattern("yyyy年MM月dd日 HH:mm",Locale.SIMPLIFIED_CHINESE)
 
 @Composable
 internal fun HistoryScreen(vm: WorkshopViewModel, ui: Ui, state: LazyListState, stars: Boolean) {
+    val lang = LocalLanguage.current
     val data by remember(stars) { vm.historyRows(stars) }
         .collectAsStateWithLifecycle(initialValue = null)
     val rows = data ?: return
@@ -36,18 +38,18 @@ internal fun HistoryScreen(vm: WorkshopViewModel, ui: Ui, state: LazyListState, 
             if (stars) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { vm.navigate(Screen.HISTORY) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回历史")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, lang["返回历史"])
                     }
-                    Text("段落收藏", style = MaterialTheme.typography.headlineSmall)
+                    Text(lang["段落收藏"], style = MaterialTheme.typography.headlineSmall)
                 }
             } else {
-                PageHeading("历史")
+                PageHeading(lang["历史"])
                 Spacer(Modifier.height(14.dp))
                 Surface(onClick = { vm.navigate(Screen.FAVORITES) }, enabled = !ui.busy, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
                         Spacer(Modifier.width(16.dp))
-                        Column { Text("你的段落收藏", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer); Text("已保存 ${rows.count { it.favorite }} 条整理结果", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                        Column { Text(lang["你的段落收藏"], style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer); Text(lang["已保存 %d 条整理结果"].format(Locale.ROOT, rows.count { it.favorite }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer) }
                     }
                 }
             }
@@ -60,9 +62,9 @@ internal fun HistoryScreen(vm: WorkshopViewModel, ui: Ui, state: LazyListState, 
                     Icon(if (stars) Icons.Default.FavoriteBorder else Icons.Default.History, null,
                         modifier = Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(12.dp))
-                    Text(if (stars) "还没有收藏" else "这里还没有记录", style = MaterialTheme.typography.titleMedium)
+                    Text(if (stars) lang["还没有收藏"] else lang["这里还没有记录"], style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
-                    Text(if (stars) "在记录详情右上角点亮爱心即可收藏" else "完成一次整理，结果就会出现在这里",
+                    Text(if (stars) lang["在记录详情右上角点亮爱心即可收藏"] else lang["完成一次整理，结果就会出现在这里"],
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -74,9 +76,9 @@ internal fun HistoryScreen(vm: WorkshopViewModel, ui: Ui, state: LazyListState, 
                     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer) { Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { Icon(Icons.Default.Description, null, tint = MaterialTheme.colorScheme.onSecondaryContainer) } }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        val date = remember(item.createdAt) {
-                            if (item.createdAt <= 0) "时间未记录" else
-                                Instant.ofEpochMilli(item.createdAt).atZone(ZoneId.systemDefault()).format(dateFormatter)
+                        val date = remember(item.createdAt, lang) {
+                            if (item.createdAt <= 0) lang["时间未记录"] else
+                                Instant.ofEpochMilli(item.createdAt).atZone(ZoneId.systemDefault()).format(if (lang == UiLanguage.ENGLISH) englishDateFormatter else dateFormatter)
                         }
                         Text(date,style = MaterialTheme.typography.labelLarge,color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(6.dp))
@@ -92,6 +94,7 @@ internal fun HistoryScreen(vm: WorkshopViewModel, ui: Ui, state: LazyListState, 
 
 @Composable
 internal fun DetailScreen(vm: WorkshopViewModel,ui: Ui,detail: Detail,state: LazyListState,copied: () -> Unit) {
+    val lang = LocalLanguage.current
     val clipboard = LocalClipboardManager.current
     val entry = detail.entry
     val spacing = 16.dp
@@ -101,35 +104,35 @@ internal fun DetailScreen(vm: WorkshopViewModel,ui: Ui,detail: Detail,state: Laz
         verticalArrangement = Arrangement.spacedBy(spacing)) {
         item {
             Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = vm::closeDetail) { Icon(Icons.AutoMirrored.Filled.ArrowBack,"返回") }
-                Text("记录详情",Modifier.weight(1f),style = MaterialTheme.typography.headlineSmall)
+                IconButton(onClick = vm::closeDetail) { Icon(Icons.AutoMirrored.Filled.ArrowBack,lang["返回"]) }
+                Text(lang["记录详情"],Modifier.weight(1f),style = MaterialTheme.typography.headlineSmall)
                 IconButton(onClick = vm::toggleFavorite, enabled = !ui.busy) {
                     Icon(if (entry.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        if (entry.favorite) "取消收藏" else "收藏",
+                        if (entry.favorite) lang["取消收藏"] else lang["收藏"],
                         tint = if (entry.favorite) MaterialTheme.colorScheme.primary else LocalContentColor.current)
                 }
-                IconButton(onClick = { confirmDelete = true },enabled = !ui.busy) { Icon(Icons.Default.DeleteOutline,"删除记录") }
+                IconButton(onClick = { confirmDelete = true },enabled = !ui.busy) { Icon(Icons.Default.DeleteOutline,lang["删除记录"]) }
             }
             Feedback(vm,ui)
         }
-        if (!entry.legacy) item { HistoryTextCard("原始文字",entry.original) }
+        if (!entry.legacy) item { HistoryTextCard(lang["原始文字"],entry.original) }
         if (detail.versions.isEmpty() || entry.legacy) item {
-            HistoryTextCard(if (entry.legacy) "保存的结果" else "整理结果",remember(entry) { detail.parts(0).fullText() })
+            HistoryTextCard(if (entry.legacy) lang["保存的结果"] else lang["整理结果"],remember(entry) { detail.parts(0).fullText() })
         }
         items(detail.versions,key = { it.number }) { v ->
             Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-                HistoryTextCard("第 ${v.number} 次选文",v.instruction)
-                HistoryTextCard("第 ${v.number} 次整理结果",remember(v) { decode(v.parts).fullText() })
+                HistoryTextCard(lang["第 %d 次选文"].format(Locale.ROOT, v.number),v.instruction)
+                HistoryTextCard(lang["第 %d 次整理结果"].format(Locale.ROOT, v.number),remember(v) { decode(v.parts).fullText() })
             }
         }
         item {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
-                RoundAction("复制", Icons.Default.ContentCopy, !ui.busy) {
+                RoundAction(lang["复制"], Icons.Default.ContentCopy, !ui.busy) {
                     clipboard.setText(AnnotatedString(detail.parts(entry.latest).fullText()))
                     copied()
                 }
-                RoundAction("继续", Icons.Default.Refresh, !ui.busy) {
+                RoundAction(lang["继续"], Icons.Default.Refresh, !ui.busy) {
                     val draft = vm.draft.value
                     if (draft.input.isNotBlank() || draft.parts.isNotEmpty()) confirmContinue = true
                     else vm.continueLatest(detail)
@@ -137,15 +140,16 @@ internal fun DetailScreen(vm: WorkshopViewModel,ui: Ui,detail: Detail,state: Laz
             }
         }
     }
-    if (confirmContinue) Confirm("继续编辑？", "将用这条记录的最新结果替换当前草稿。","继续",
+    if (confirmContinue) Confirm(lang["继续编辑？"], lang["将用这条记录的最新结果替换当前草稿。"],lang["继续"],
         { confirmContinue = false }) { confirmContinue = false; vm.continueLatest(detail) }
-    if (confirmDelete) Confirm("删除记录？","将同时删除所有版本。若正在编辑此记录，当前草稿也会清除。","删除",
+    if (confirmDelete) Confirm(lang["删除记录？"],lang["将同时删除所有版本。若正在编辑此记录，当前草稿也会清除。"],lang["删除"],
         { confirmDelete = false }) { confirmDelete = false; vm.delete(entry.id) }
 }
 
 @Composable
 internal fun Confirm(title: String,message: String,action: String,dismiss: () -> Unit,accept: () -> Unit) {
+    val lang = LocalLanguage.current
     AlertDialog(onDismissRequest = dismiss,title = { Text(title) },text = { Text(message) },
         confirmButton = { TextButton(onClick = accept) { Text(action) } },
-        dismissButton = { TextButton(onClick = dismiss) { Text("取消") } })
+        dismissButton = { TextButton(onClick = dismiss) { Text(lang["取消"]) } })
 }

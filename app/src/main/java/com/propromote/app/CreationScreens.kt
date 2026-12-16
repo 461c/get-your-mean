@@ -24,12 +24,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 internal fun InputScreen(vm: WorkshopViewModel,ui: Ui, keyboardVisible: Boolean) {
+    val lang = LocalLanguage.current
     if (!ui.ready && ui.busy) return
     if (!ui.ready) {
         Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally) {
-            ErrorText(ui.error.orEmpty())
-            Button(onClick = vm::reload) { Text("重试") }
+            ErrorText(lang.message(ui.error.orEmpty()))
+            Button(onClick = vm::reload) { Text(lang["重试"]) }
         }
         return
     }
@@ -38,20 +39,21 @@ internal fun InputScreen(vm: WorkshopViewModel,ui: Ui, keyboardVisible: Boolean)
         .padding(horizontal = 24.dp,vertical = 20.dp),horizontalAlignment = Alignment.CenterHorizontally) {
         PageHeading("拾句")
         Spacer(Modifier.height(20.dp))
-        WritingCard("输入要整理的文字",Modifier.fillMaxWidth().weight(1f),d.input,
-            { vm.change(d.copy(input = it)) },"写下或粘贴多段文字…",true,!ui.busy)
+        WritingCard(lang["输入要整理的文字"],Modifier.fillMaxWidth().weight(1f),d.input,
+            { vm.change(d.copy(input = it)) },lang["写下或粘贴多段文字…"],true,!ui.busy)
         Spacer(Modifier.height(12.dp))
         Feedback(vm,ui)
-        Submit(vm, ui, d.input.isNotBlank(), "确定")
+        Submit(vm, ui, d.input.isNotBlank(), lang["确定"])
         Spacer(Modifier.weight(.12f))
     }
 }
 
 @Composable
 private fun Submit(vm: WorkshopViewModel, ui: Ui, enabled: Boolean, label: String) {
+    val lang = LocalLanguage.current
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
-        CompleteButton(ui.busy, enabled, if (ui.error == null) label else "重试") {
+        CompleteButton(ui.busy, enabled, if (ui.error == null) label else lang["重试"]) {
             focus.clearFocus(force = true)
             vm.generate()
         }
@@ -183,6 +185,7 @@ private fun Passage(tileWidth: androidx.compose.ui.unit.Dp, vm: WorkshopViewMode
 
 @Composable
 internal fun EditScreen(vm: WorkshopViewModel, ui: Ui, keyboardVisible: Boolean) {
+    val lang = LocalLanguage.current
     val live by vm.draft.collectAsStateWithLifecycle()
     val last = remember { mutableStateOf(live) }
     if (ui.page == Screen.EDIT && live.parts.isNotEmpty()) SideEffect { last.value = live }
@@ -192,11 +195,11 @@ internal fun EditScreen(vm: WorkshopViewModel, ui: Ui, keyboardVisible: Boolean)
     Column(Modifier.fillMaxSize().padding(bottom = if (keyboardVisible) 0.dp else 84.dp)
         .padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        SectionCard("选择要整理的文字", Modifier.fillMaxWidth().weight(1f), expandBody = true) {
+        SectionCard(lang["选择要整理的文字"], Modifier.fillMaxWidth().weight(1f), expandBody = true) {
             val fontSize = MaterialTheme.typography.bodyLarge.fontSize
             val glyph = with(LocalDensity.current) { fontSize.toDp() }
             val tileWidth = maxOf(22.dp, glyph + 6.dp)
-            Text(if (d.selected.isEmpty()) "先横划再跨行，竖滑浏览。不选则整理全文" else "横划后可上下跨行，点按高亮字可取消",
+            Text(if (d.selected.isEmpty()) lang["先横划再跨行，竖滑浏览。不选则整理全文"] else lang["横划后可上下跨行，点按高亮字可取消"],
                 Modifier.padding(start = (tileWidth - glyph) / 2f), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
@@ -211,23 +214,24 @@ internal fun EditScreen(vm: WorkshopViewModel, ui: Ui, keyboardVisible: Boolean)
         }
         if (ui.error != null || ui.note.isNotEmpty() || ui.cancellable) Feedback(vm,ui)
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundAction("清空", Icons.Default.DeleteOutline, !ui.busy && ui.page == Screen.EDIT) { focus.clearFocus(force = true); vm.reset() }
-            RoundAction("撤销", Icons.Default.Undo, !ui.busy && undo.isNotEmpty()) {
+            RoundAction(lang["清空"], Icons.Default.DeleteOutline, !ui.busy && ui.page == Screen.EDIT) { focus.clearFocus(force = true); vm.reset() }
+            RoundAction(lang["撤销"], Icons.Default.Undo, !ui.busy && undo.isNotEmpty()) {
                 if (undo.isNotEmpty()) vm.change(vm.draft.value.copy(selected = undo.removeAt(undo.lastIndex)))
             }
-            Submit(vm, ui, d.excerpt().isNotBlank(), "确定")
+            Submit(vm, ui, d.excerpt().isNotBlank(), lang["确定"])
         }
     }
 }
 
 @Composable
 internal fun ResultScreen(vm: WorkshopViewModel,ui: Ui,keyboardVisible: Boolean,d: Draft,copied: () -> Unit) {
+    val lang = LocalLanguage.current
     val result = remember(d.parts) { d.parts.fullText() }
     val clipboard = LocalClipboardManager.current
     Column(Modifier.fillMaxSize().padding(bottom = if (keyboardVisible) 0.dp else 84.dp)
         .padding(horizontal = 24.dp,vertical = 20.dp),horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.weight(.12f))
-        SectionCard("完成", Modifier.fillMaxWidth().weight(1f), expandBody = true, tokens = d.tokens) {
+        SectionCard(lang["完成"], Modifier.fillMaxWidth().weight(1f), expandBody = true, tokens = d.tokens) {
             SelectionContainer {
                 Text(result, style = MaterialTheme.typography.bodyLarge, lineHeight = 28.sp,
                     modifier = Modifier.verticalScroll(rememberScrollState()))
@@ -236,9 +240,9 @@ internal fun ResultScreen(vm: WorkshopViewModel,ui: Ui,keyboardVisible: Boolean,
         Spacer(Modifier.height(18.dp))
         Feedback(vm,ui)
         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceEvenly,verticalAlignment = Alignment.Top) {
-            RoundAction("复制",Icons.Default.ContentCopy,!ui.busy) { clipboard.setText(AnnotatedString(result)); copied() }
-            RoundAction("继续",Icons.Default.Refresh,!ui.busy,vm::edit)
-            RoundAction("清空",Icons.Default.DeleteOutline,!ui.busy && ui.page == Screen.RESULT,vm::reset)
+            RoundAction(lang["复制"],Icons.Default.ContentCopy,!ui.busy) { clipboard.setText(AnnotatedString(result)); copied() }
+            RoundAction(lang["继续"],Icons.Default.Refresh,!ui.busy,vm::edit)
+            RoundAction(lang["清空"],Icons.Default.DeleteOutline,!ui.busy && ui.page == Screen.RESULT,vm::reset)
         }
         Spacer(Modifier.weight(.12f))
     }

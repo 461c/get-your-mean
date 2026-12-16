@@ -113,26 +113,28 @@ internal fun HistoryTextCard(title: String, text: String) {
 
 @Composable
 internal fun Feedback(vm: WorkshopViewModel, ui: Ui) {
+    val lang = LocalLanguage.current
     val clipboard = LocalClipboardManager.current
-    if (ui.note.isNotEmpty()) Text(ui.note, style = MaterialTheme.typography.bodySmall)
-    ui.error?.let { ErrorText(it) }
+    if (ui.note.isNotEmpty()) Text(lang.message(ui.note), style = MaterialTheme.typography.bodySmall)
+    ui.error?.let { ErrorText(lang.message(it)) }
     if (ui.raw.isNotEmpty()) {
         Text(ui.raw.take(350), maxLines = 4, overflow = TextOverflow.Ellipsis)
-        TextButton(onClick = { clipboard.setText(AnnotatedString(ui.raw)) }) { Text("复制原始回复") }
+        TextButton(onClick = { clipboard.setText(AnnotatedString(ui.raw)) }) { Text(lang["复制原始回复"]) }
     }
     if (ui.task == Task.CONNECT) StopButton(vm)
 }
 
 @Composable
 internal fun StopButton(vm: WorkshopViewModel) {
+    val lang = LocalLanguage.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         FilledIconButton(onClick = vm::cancel, modifier = Modifier.size(56.dp),
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
-            Icon(Icons.Default.Stop, "中止", modifier = Modifier.size(30.dp))
+            Icon(Icons.Default.Stop, lang["中止"], modifier = Modifier.size(30.dp))
         }
         Spacer(Modifier.height(6.dp))
-        Text("中止", style = MaterialTheme.typography.labelMedium)
+        Text(lang["中止"], style = MaterialTheme.typography.labelMedium)
     }
 }
